@@ -1,0 +1,5 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<item android:id="@+id/order_name" android:title="@string/order_name" />
+<item android:id="@+id/order_category" android:title="@string/order_category" />
+<item android:id="@+id/settings" android:title="@string/settings" />
+</menu>

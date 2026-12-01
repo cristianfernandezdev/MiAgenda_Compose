@@ -1,0 +1,19 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/form_root" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/background" android:padding="20dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/form_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/new_contact" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/ink"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="24dp" android:text="@string/form_help" android:textColor="@color/muted"/>
+        <EditText android:id="@+id/name_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:hint="@string/name" android:inputType="textPersonName|textCapWords" android:maxLines="1" android:imeOptions="actionNext" android:autofillHints="personName"/>
+        <EditText android:id="@+id/phone_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:minHeight="56dp" android:hint="@string/phone" android:inputType="phone" android:maxLines="1" android:imeOptions="actionNext" android:autofillHints="phone"/>
+        <EditText android:id="@+id/email_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:minHeight="56dp" android:hint="@string/email" android:inputType="textEmailAddress" android:maxLines="1" android:imeOptions="actionDone" android:autofillHints="emailAddress"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/category" android:layout_marginTop="16dp" />
+        <Spinner android:id="@+id/category_input" android:layout_width="match_parent" android:layout_height="56dp" android:contentDescription="@string/category" />
+        <EditText android:id="@+id/notes_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="80dp" android:hint="@string/notes" android:inputType="textMultiLine|textCapSentences" android:maxLength="5000" android:gravity="top" />
+        <ProgressBar android:id="@+id/form_loading" android:layout_width="40dp" android:layout_height="40dp" android:visibility="gone" android:contentDescription="@string/loading" />
+        <TextView android:id="@+id/form_error" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+        <Button android:id="@+id/form_retry" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/retry" android:visibility="gone" />
+        <CheckBox android:id="@+id/favorite_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginTop="16dp" android:text="@string/favorite"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/required_fields" android:textColor="@color/muted"/>
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/save_button" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="24dp" android:text="@string/save" android:textAllCaps="false" android:backgroundTint="@color/primary" android:textColor="@color/surface"/>
+        <Button android:id="@+id/cancel_button" android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/cancel" android:textAllCaps="false"/>
+    </LinearLayout>
+</ScrollView>

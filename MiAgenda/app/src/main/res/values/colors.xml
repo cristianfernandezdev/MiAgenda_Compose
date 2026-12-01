@@ -1,0 +1,5 @@
+<resources>
+    <color name="primary">#245A4A</color><color name="background">#F4F6F2</color>
+    <color name="ink">#182E27</color><color name="muted">#50635B</color>
+    <color name="surface">#FFFFFF</color><color name="gold">#896600</color>
+</resources>
