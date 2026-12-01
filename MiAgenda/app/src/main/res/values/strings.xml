@@ -1,15 +1,6 @@
 <resources>
     <string name="app_name">MiAgenda 2.0</string>
-    <string name="subtitle">Tus personas, siempre a mano</string>
-    <string name="contacts_title">Contactos</string>
-    <string name="counter">%1$d de %2$d contactos</string>
-    <string name="last_contact">Último añadido: %1$s</string>
-    <string name="no_last_contact">Todavía no has añadido contactos</string>
     <string name="favorites_only">Solo favoritos</string>
-    <string name="empty_contacts">Tu agenda empieza aquí</string>
-    <string name="empty_help">Pulsa Añadir para guardar tu primer contacto.</string>
-    <string name="empty_favorites">Aún no tienes favoritos</string>
-    <string name="empty_favorites_help">Marca un contacto como favorito en su formulario.</string>
     <string name="add">Añadir</string>
     <string name="new_contact">Nuevo contacto</string>
     <string name="edit_contact">Editar contacto</string>
@@ -24,11 +15,7 @@
     <string name="phone_error">El teléfono debe contener exactamente 9 dígitos (0–9).</string>
     <string name="email_error">Introduce una dirección de email válida.</string>
     <string name="required_fields">* Campos obligatorios</string>
-    <string name="row_hint">Toca para ver el detalle · Mantén pulsado para más opciones</string>
-    <string name="favorite_badge">★</string>
-    <string name="favorite_description">Contacto favorito</string>
     <string name="edit">Editar</string>
-    <string name="send_email">Enviar correo</string>
     <string name="delete">Eliminar</string>
     <string name="delete_title">Eliminar contacto</string>
     <string name="delete_message">¿Quieres eliminar a %1$s de la agenda?</string>
@@ -47,16 +34,6 @@
     <string name="default_order">Orden por defecto</string>
     <string name="confirm_delete">Confirmar antes de eliminar desde la lista</string>
     <string name="back">Volver</string>
-    <string name="detail">Detalle del contacto</string>
-    <string name="call">Llamar</string>
-    <string name="not_specified">Sin especificar</string>
-    <string name="is_favorite">Favorito: sí</string>
-    <string name="not_favorite">Favorito: no</string>
-    <string name="detail_phone_text">Teléfono: %1$s</string>
-    <string name="detail_email_text">Email: %1$s</string>
-    <string name="detail_category_text">Categoría: %1$s</string>
-    <string name="detail_notes_text">Notas: %1$s</string>
-    <string name="row_phone_category">%1$s · %2$s</string>
     <string name="loading">Cargando…</string>
     <string name="timeout_error">El servidor tarda demasiado. Revisa XAMPP y vuelve a cargar la lista antes de repetir un guardado.</string>
     <string name="network_error">No se puede conectar. Comprueba la red, Apache y la URL. Si estabas guardando, comprueba la lista antes de repetir.</string>
@@ -65,7 +42,6 @@
     <string name="auth_error">Clave de API incorrecta. Revisa ApiConfig y config.php.</string>
     <string name="server_error">Error del servidor. Comprueba MariaDB, sus credenciales y el puerto 13306.</string>
     <string name="endpoint_error">No se encuentra la API. Comprueba la carpeta miagenda-api y la URL.</string>
-    <string name="no_results">No hay contactos que coincidan con los filtros.</string>
     <string-array name="categories"><item>Otros</item><item>Familia</item><item>Amigos</item><item>Trabajo</item></string-array>
     <string-array name="orders"><item>Nombre</item><item>Categoría</item></string-array>
 </resources>
