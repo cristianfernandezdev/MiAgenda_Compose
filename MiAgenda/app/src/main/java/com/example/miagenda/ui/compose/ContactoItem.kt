@@ -23,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,9 +57,12 @@ fun ContactoItem(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .combinedClickable(
+                    onClickLabel = "Abrir contacto",
                     onClick = { onClick(contacto) },
+                    onLongClickLabel = if (onLongClick != null) "Opciones del contacto" else null,
                     onLongClick = onLongClick?.let { accion -> { accion(contacto) } }
                 )
+                .semantics(mergeDescendants = true) {}
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -64,7 +70,8 @@ fun ContactoItem(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clearAndSetSemantics {},
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -85,18 +92,14 @@ fun ContactoItem(
                 Text(
                     text = "${contacto.telefono} · ${contacto.categoria}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.primary
                 )
                 val email = contacto.email
                 if (!email.isNullOrBlank()) {
                     Text(
                         text = email,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -105,7 +108,10 @@ fun ContactoItem(
                 Text(
                     text = "★",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Contacto favorito"
+                    }
                 )
             }
         }
@@ -113,6 +119,7 @@ fun ContactoItem(
 }
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, fontScale = 2.0f)
 @Composable
 private fun ContactoItemPreview() {
     MiAgendaTheme {
