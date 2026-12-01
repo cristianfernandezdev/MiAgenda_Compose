@@ -9,13 +9,18 @@ import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.miagenda.R
 import com.example.miagenda.databinding.ActivityMainBinding
 import com.example.miagenda.modelo.Contacto
+import com.example.miagenda.ui.compose.CabeceraAgenda
+import com.example.miagenda.ui.theme.MiAgendaTheme
 import com.example.miagenda.util.ActividadConLogs
 import com.example.miagenda.util.Preferencias
 import kotlinx.coroutines.launch
@@ -66,7 +71,21 @@ class MainActivity : ActividadConLogs(), ContactoAdapter.OnContactoListener {
             abrirActividad(ContactoFormActivity::class.java, null)
         }
 
+        configurarCabeceraCompose()
         observarEstado()
+    }
+
+    private fun configurarCabeceraCompose() {
+        binding.composeHeader.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.composeHeader.setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val total = (state as? ContactosUiState.Success)?.contactos?.size ?: 0
+            MiAgendaTheme {
+                CabeceraAgenda(total = total)
+            }
+        }
     }
 
     private fun observarEstado() {
