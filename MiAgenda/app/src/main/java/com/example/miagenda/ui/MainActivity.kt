@@ -4,34 +4,28 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.View
 import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.widget.PopupMenu
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.miagenda.R
 import com.example.miagenda.databinding.ActivityMainBinding
 import com.example.miagenda.modelo.Contacto
-import com.example.miagenda.ui.compose.CabeceraAgenda
+import com.example.miagenda.ui.compose.ContactosRoute
 import com.example.miagenda.ui.theme.MiAgendaTheme
 import com.example.miagenda.util.ActividadConLogs
 import com.example.miagenda.util.Preferencias
 import kotlinx.coroutines.launch
 
 // Pantalla principal: muestra la lista de contactos con busqueda,
-// filtro de favoritos, contador y menu de opciones.
-class MainActivity : ActividadConLogs(), ContactoAdapter.OnContactoListener {
+// filtro de favoritos y menu de opciones usando ComposeView.
+class MainActivity : ActividadConLogs() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var preferencias: Preferencias
-    private lateinit var adapter: ContactoAdapter
 
     private val viewModel: ContactosViewModel by viewModels {
         ContactosViewModel.factory(this)
@@ -46,10 +40,6 @@ class MainActivity : ActividadConLogs(), ContactoAdapter.OnContactoListener {
         preferencias = Preferencias(this)
         viewModel.cambiarOrden(preferencias.orden)
 
-        adapter = ContactoAdapter(this)
-        binding.contactList.layoutManager = LinearLayoutManager(this)
-        binding.contactList.adapter = adapter
-
         binding.favoritesSwitch.isChecked = viewModel.soloFavoritos.value
         if (binding.searchInput.text.isNullOrEmpty() && viewModel.textoBusqueda.value.isNotEmpty()) {
             binding.searchInput.setText(viewModel.textoBusqueda.value)
@@ -63,87 +53,44 @@ class MainActivity : ActividadConLogs(), ContactoAdapter.OnContactoListener {
             viewModel.buscar(binding.searchInput.text.toString())
         }
 
-        binding.retryButton.setOnClickListener {
-            viewModel.cargarContactos()
-        }
-
         binding.addButton.setOnClickListener {
             abrirActividad(ContactoFormActivity::class.java, null)
         }
 
-        configurarCabeceraCompose()
-        observarEstado()
+        configurarListaCompose()
+        observarMensajes()
     }
 
-    private fun configurarCabeceraCompose() {
-        binding.composeHeader.setViewCompositionStrategy(
+    private fun configurarListaCompose() {
+        binding.composeList.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeHeader.setContent {
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-            val total = (state as? ContactosUiState.Success)?.contactos?.size ?: 0
+        binding.composeList.setContent {
             MiAgendaTheme {
-                CabeceraAgenda(total = total)
+                ContactosRoute(
+                    viewModel = viewModel,
+                    onContactoClick = { contacto ->
+                        abrirActividad(ContactoDetalleActivity::class.java, contacto.id)
+                    },
+                    onContactoLongClick = { contacto ->
+                        mostrarOpcionesContacto(contacto)
+                    }
+                )
             }
         }
     }
 
-    private fun observarEstado() {
+    private fun observarMensajes() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    viewModel.uiState.collect { state ->
-                        when (state) {
-                            is ContactosUiState.Loading -> {
-                                binding.loading.visibility = View.VISIBLE
-                                binding.errorPanel.visibility = View.GONE
-                                binding.emptyState.visibility = View.GONE
-                            }
-
-                            is ContactosUiState.Error -> {
-                                binding.loading.visibility = View.GONE
-                                binding.errorPanel.visibility = View.VISIBLE
-                                binding.errorText.text = state.mensaje
-                                adapter.mostrar(emptyList())
-                                binding.counter.text = getString(R.string.counter, 0, 0)
-                                binding.emptyState.visibility = View.GONE
-                            }
-
-                            is ContactosUiState.Success -> {
-                                binding.loading.visibility = View.GONE
-                                binding.errorPanel.visibility = View.GONE
-                                adapter.mostrar(state.contactos)
-                                binding.counter.text = getString(
-                                    R.string.counter,
-                                    state.contactos.size,
-                                    state.totalSinFiltro
-                                )
-                                binding.emptyState.visibility =
-                                    if (state.contactos.isEmpty()) View.VISIBLE else View.GONE
-                            }
-                        }
-                    }
-                }
-                launch {
-                    viewModel.mensajeAccion.collect { mensaje ->
-                        if (mensaje != null) {
-                            Toast.makeText(this@MainActivity, mensaje, Toast.LENGTH_LONG).show()
-                            viewModel.limpiarMensajeAccion()
-                        }
+                viewModel.mensajeAccion.collect { mensaje ->
+                    if (mensaje != null) {
+                        Toast.makeText(this@MainActivity, mensaje, Toast.LENGTH_LONG).show()
+                        viewModel.limpiarMensajeAccion()
                     }
                 }
             }
         }
-    }
-
-    // Click normal: abrir detalle del contacto
-    override fun onContactoClick(contacto: Contacto) {
-        abrirActividad(ContactoDetalleActivity::class.java, contacto.id)
-    }
-
-    // Click largo: mostrar menu popup
-    override fun onContactoLongClick(contacto: Contacto, vista: View) {
-        mostrarMenuPopup(contacto, vista)
     }
 
     override fun onResume() {
@@ -185,21 +132,20 @@ class MainActivity : ActividadConLogs(), ContactoAdapter.OnContactoListener {
         startActivity(intent)
     }
 
-    private fun mostrarMenuPopup(contacto: Contacto, anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        menuInflater.inflate(R.menu.contact_menu, popup.menu)
-
-        popup.setOnMenuItemClickListener { menuItem ->
-            if (menuItem.itemId == R.id.edit_contact) {
-                abrirActividad(ContactoFormActivity::class.java, contacto.id)
+    private fun mostrarOpcionesContacto(contacto: Contacto) {
+        val opciones = arrayOf(
+            getString(R.string.edit),
+            getString(R.string.delete)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(contacto.nombre)
+            .setItems(opciones) { _, which ->
+                when (which) {
+                    0 -> abrirActividad(ContactoFormActivity::class.java, contacto.id)
+                    1 -> confirmarEliminacion(contacto)
+                }
             }
-            if (menuItem.itemId == R.id.delete_contact) {
-                confirmarEliminacion(contacto)
-            }
-            true
-        }
-
-        popup.show()
+            .show()
     }
 
     private fun confirmarEliminacion(contacto: Contacto) {
