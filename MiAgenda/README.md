@@ -38,3 +38,48 @@ Se eligió esta pista porque reproduce la arquitectura estándar de la industria
 * **Clave de API compartida (`x-api-key`):** La constante en `ApiConfig` puede extraerse fácilmente descompilando el APK. En producción debe usarse autenticación por usuario con tokens temporales (JWT / OAuth2).
 * **Tráfico en texto plano (HTTP):** En local se utiliza HTTP (`cleartextTrafficPermitted`), vulnerable a interceptación Man-In-The-Middle. En producción es imperativo forzar HTTPS con certificado SSL/TLS.
 * **Permisos de base de datos:** El backend utiliza el usuario `root`. En un servidor real se debe configurar un usuario específico con permisos estrictos de `SELECT, INSERT, UPDATE, DELETE` exclusivamente sobre la base de datos `miagenda`.
+
+---
+
+## 6. Migración a Compose
+
+Se ha realizado la migración gradual de **Views (XML)** a **Jetpack Compose** siguiendo una estrategia *bottom-up* en la rama `feature/compose`, manteniendo intacta la capa de datos (`AgendaRepository`, `ApiAgendaRepository`, `Contacto`) y la navegación actual basada en `Activities`.
+
+### Capturas antes y después
+
+| Pantalla | Antes (Views / XML) | Después (Jetpack Compose) |
+| --- | --- | --- |
+| Lista de contactos | ![Lista Views](../capturas/01_pantalla_principal.png) | ![Lista Compose](../capturas/06_lista_compose.png) |
+| Detalle de contacto | ![Detalle Views](../capturas/03_detalle_contacto.png) | ![Detalle Compose](../capturas/07_detalle_compose.png) |
+
+*(Las capturas «después» muestran `ContactosScreen` y `DetalleContactoScreen` renderizados con `MiAgendaTheme` en el emulador `Medium_Phone` con Android 17.)*
+
+### Código y recursos eliminados
+
+* `ContactoAdapter.kt`: **95 líneas** eliminadas (archivo suprimido al pasar de `RecyclerView` a `LazyColumn`).
+* `item_contacto.xml`: **9 líneas** eliminadas (sustituido por el composable `ContactoItem`).
+* `activity_contacto_detalle.xml`: **1 línea minificada (2621 bytes)** y el uso de `ActivityContactoDetalleBinding` eliminados (sustituidos por `DetalleContactoScreen` dentro de `ComposeView`).
+* `activity_main.xml`: eliminados `RecyclerView`, `loading`, `error_panel`, `empty_state`, `counter` y `composeHeader` tras consolidarlos en un único `ComposeView` (`composeList`).
+* Limpieza final (`lintDebug`): eliminados `res/drawable/card.xml`, `res/menu/contact_menu.xml`, el color `gold`, 24 strings huérfanos en `res/values/strings.xml` y la dependencia `androidx-recyclerview`.
+
+### Tres decisiones técnicas clave
+
+1. **ViewModels + `StateFlow` sobre `AgendaRepository` intacto y `collectAsStateWithLifecycle()`:**  
+   La app original ejecutaba las llamadas HTTP con callbacks directamente en `MainActivity` y `ContactoDetalleActivity`. Introducir `ContactosViewModel` (con `ContactosUiState`: `Loading`, `Success`, `Error`) y `DetalleContactoViewModel` permitió mantener sin cambios `AgendaRepository` y aplicar *state hoisting* real (`ContactosRoute` observa el `StateFlow` y pasa estado inmutable + lambdas a `ContactosScreen` stateless). Se usa `collectAsStateWithLifecycle()` en lugar de `collectAsState()` para detener la recogida del flujo cuando la UI pasa a estado `STOPPED`.
+2. **Interoperabilidad con `ComposeView`, `DisposeOnViewTreeLifecycleDestroyed` y cabecera en `LazyColumn` con `key = { it.id }`:**  
+   La transición empezó incrustando `CabeceraAgenda` encima del `RecyclerView` antes de migrar toda la lista. En la versión final, `CabeceraAgenda` pasa a ser el primer `item(key = "cabecera")` dentro de `LazyColumn` para que haga scroll junto a los contactos y no reste espacio vertical en pantallas pequeñas. El uso de `key = { it.id }` da identidad estable a cada fila ante ordenaciones, filtros y borrados, y `ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed` alinea la vida de la composición con el árbol de vistas (clave especialmente en `Fragments` y segura también en `Activities`).
+3. **Estado editable en `DetalleContactoScreen` con `rememberSaveable(contacto.id)` y semántica de accesibilidad:**  
+   En detalle, los campos editables (`Nombre`, `Teléfono`, `Email`, `Categoría`, `Favorito`, `Notas`) usan `rememberSaveable(contacto.id)` en lugar de `remember` para sobrevivir a rotaciones de pantalla y reiniciar su estado si cambia el contacto. En accesibilidad, el avatar circular decorativo se oculta con `clearAndSetSemantics {}`, la fila completa se fusiona con `semantics(mergeDescendants = true)` y `onClickLabel = "Abrir contacto"` para que TalkBack lea cada contacto como una única unidad, y `CabeceraAgenda` se marca con `semantics { heading() }`.
+
+### Tests de UI en Compose (`ContactosScreenTest`)
+
+Los tres tests instrumentados de `app/src/androidTest/java/com/example/miagenda/ContactosScreenTest.kt` (`conContactos_muestraNombres`, `listaVacia_muestraMensaje`, `clicEnContacto_invocaCallback`) se ejecutan con:
+
+* **Android Studio:** clic derecho en `ContactosScreenTest` → **Run 'ContactosScreenTest'** (con un emulador o dispositivo conectado).
+* **Terminal (dentro de `MiAgenda/`):**
+  ```bash
+  ./gradlew connectedDebugAndroidTest
+  ```
+
+**Por qué no corren en un servidor de CI sin emulador:** al ubicarse en `androidTest` y usar `createComposeRule()`, los tests requieren un entorno Android real (`Instrumentation`, sistema de ventanas y renderizado gráfico en dispositivo/emulador). Un servidor de CI sin emulador (ni configuración previa de Robolectric en `test/`) no dispone de ese runtime para levantar la actividad de pruebas y evaluar la interfaz.
+
