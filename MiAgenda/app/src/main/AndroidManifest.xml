@@ -12,7 +12,8 @@
         <activity android:name=".ui.AjustesActivity" android:exported="false" />
 
         <!-- Pantalla de detalle del contacto -->
-        <activity android:name=".ui.ContactoDetalleActivity" android:exported="false" />
+        <activity android:name=".ui.ContactoDetalleActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Formulario de contacto (nuevo / editar) -->
         <activity android:name=".ui.ContactoFormActivity" android:exported="false"
