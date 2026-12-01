@@ -1,85 +1,58 @@
-# Memoria de Práctica — MiAgenda 2.0 (Persistencia)
+# MiAgenda 2.0
 
-## 1. Pista elegida y justificación
-Se ha implementado la **Pista B (Persistencia en red / API REST)**, adaptada a un backend local con servidor **Apache (PHP 8)** y base de datos **MariaDB**, según las pautas establecidas para el entorno de clase.
+Proyecto de agenda de contactos en Android conectado a una API REST (PHP 8 + Apache + MariaDB), migrado poco a poco de Views (XML) a Jetpack Compose en la rama `feature/compose`.
 
-Se eligió esta pista porque reproduce la arquitectura estándar de la industria móvil (cliente ligero Android comunicándose con una API REST mediante peticiones HTTP y payload JSON), ofreciendo una experiencia formativa más cercana al desarrollo profesional.
+## Cómo está montada la app (parte de datos)
 
----
+Para la persistencia elegí la **Pista B (API REST)** con Apache y MariaDB en local, porque se parece más a cómo trabajan las apps reales contra un servidor que a una base de datos metida dentro del móvil.
 
-## 2. Decisiones de diseño y arquitectura
-* **Patrón Repository (`AgendaRepository`):** Las actividades desconocen por completo el origen de los datos (no contienen código de red ni SQL). Se comunican exclusivamente con la interfaz a través del singleton `RepositoryProvider`.
-* **Organización en capas:** Código estructurado en paquetes limpios:
-  * `com.example.miagenda.modelo`: Modelo de datos inmutable (`Contacto`).
-  * `com.example.miagenda.datos`: Interfaz `AgendaRepository`, configuración `ApiConfig` e implementación `ApiAgendaRepository`.
-  * `com.example.miagenda.ui`: Actividades (`MainActivity`, `ContactoFormActivity`, `ContactoDetalleActivity`, `AjustesActivity`) y el adaptador del `RecyclerView`.
-  * `com.example.miagenda.util`: Registro del ciclo de vida (`ActividadConLogs`), preferencias (`Preferencias`) y validaciones (`Validaciones`).
-* **Concurrencia limpia:** Las peticiones HTTP (`HttpURLConnection`) se ejecutan en un hilo secundario con `Executors.newSingleThreadExecutor()`. La respuesta vuelve al hilo principal de UI mediante `Handler(Looper.getMainLooper())` utilizando callbacks explícitos (`CallbackLista`, `CallbackContacto`, `CallbackSimple`).
-* **Diseño de interfaz:** `ConstraintLayout` en la pantalla principal para fijar el buscador, switch, contador, lista y botón flotante inferior. `ScrollView` en formulario, detalle y ajustes para asegurar usabilidad al desplegar el teclado.
-* **Separación de persistencia:** Los contactos residen en MariaDB; las opciones de configuración (orden por defecto y confirmación de borrado) se persisten en local con `SharedPreferences`.
+Las pantallas no saben nada ni de red ni de SQL: todo pasa por la interfaz `AgendaRepository` y su implementación `ApiAgendaRepository` (usando `RepositoryProvider`). Las peticiones HTTP con `HttpURLConnection` van en segundo plano con `Executors.newSingleThreadExecutor()` y vuelven al hilo principal con un `Handler`. La parte de ajustes (orden por defecto y confirmación al borrar) se guarda aparte en local con `SharedPreferences`.
+
+Al principio me dio guerra la conexión desde el emulador porque `10.0.2.2` me fallaba con la red virtual, así que tiré por la IP de la máquina en `ApiConfig.kt` habilitando tráfico HTTP en `network_security_config.xml`. También añadí un contador de generación en las búsquedas para descartar respuestas viejas si buscas varias veces seguidas.
+
+Si la llevara a producción habría que cambiar varias cosas de seguridad que aquí están simplificadas para clase: quitar la `x-api-key` fija del código (y usar login/tokens), pasar de HTTP a HTTPS, usar un usuario de MariaDB con permisos limitados en vez de `root`, y meter caché local con Room o paginación.
 
 ---
 
-## 3. Dificultades encontradas y soluciones
-1. **Conectividad Emulador-Host:** En emuladores recientes, `10.0.2.2` presentaba bloqueos por la red virtual `netsim`. Se solucionó asignando la IP directa de la máquina anfitriona (`http://172.18.110.232:8080/miagenda-api/index.php`) y habilitando tráfico HTTP en `network_security_config.xml`.
-2. **Ciclo de vida y rotación:** La destrucción de actividades al rotar provocaba la pérdida de filtros. Se implementó `onSaveInstanceState()` para conservar el estado del switch de favoritos y la búsqueda actual, mientras que la lista se recarga de forma natural en `onResume()`.
-3. **Sincronización de búsquedas:** Se implementó un contador de generación en las peticiones para descartar respuestas obsoletas si el usuario lanza varias búsquedas consecutivas.
+## Migración a Compose
 
----
+He ido pasando la interfaz de Views a Jetpack Compose pantalla a pantalla en la rama `feature/compose`, sin tocar `AgendaRepository`, `ApiAgendaRepository` ni el modelo `Contacto`.
 
-## 4. Qué mejoraría en una versión futura
-* **Caché offline híbrida:** Añadir persistencia local con SQLite/Room que almacene en caché los contactos y sincronice con MariaDB cuando regrese la conexión.
-* **Paginación:** Implementar paginación en el endpoint `/contactos` para no saturar memoria si la agenda crece a miles de registros.
-* **Cancelación de peticiones:** Usar `Future.cancel()` para abortar llamadas HTTP activas si el usuario sale de la pantalla antes de recibir respuesta.
-
----
-
-## 5. Riesgos de seguridad identificados
-* **Clave de API compartida (`x-api-key`):** La constante en `ApiConfig` puede extraerse fácilmente descompilando el APK. En producción debe usarse autenticación por usuario con tokens temporales (JWT / OAuth2).
-* **Tráfico en texto plano (HTTP):** En local se utiliza HTTP (`cleartextTrafficPermitted`), vulnerable a interceptación Man-In-The-Middle. En producción es imperativo forzar HTTPS con certificado SSL/TLS.
-* **Permisos de base de datos:** El backend utiliza el usuario `root`. En un servidor real se debe configurar un usuario específico con permisos estrictos de `SELECT, INSERT, UPDATE, DELETE` exclusivamente sobre la base de datos `miagenda`.
-
----
-
-## 6. Migración a Compose
-
-Se ha realizado la migración gradual de **Views (XML)** a **Jetpack Compose** siguiendo una estrategia *bottom-up* en la rama `feature/compose`, manteniendo intacta la capa de datos (`AgendaRepository`, `ApiAgendaRepository`, `Contacto`) y la navegación actual basada en `Activities`.
-
-### Capturas antes y después
+### Antes y después
 
 | Pantalla | Antes (Views / XML) | Después (Jetpack Compose) |
 | --- | --- | --- |
 | Lista de contactos | ![Lista Views](capturas/01_pantalla_principal.png) | ![Lista Compose](capturas/06_lista_compose.png) |
 | Detalle de contacto | ![Detalle Views](capturas/03_detalle_contacto.png) | ![Detalle Compose](capturas/07_detalle_compose.png) |
 
-*(Las capturas «después» muestran `ContactosScreen` y `DetalleContactoScreen` renderizados con `MiAgendaTheme` en el emulador `Medium_Phone` con Android 17.)*
+*(Las capturas de Compose están sacadas directamente de `ContactosScreen` y `DetalleContactoScreen` en el emulador `Medium_Phone` con Android 17.)*
 
-### Código y recursos eliminados
+### Qué código y archivos he quitado
 
-* `ContactoAdapter.kt`: **95 líneas** eliminadas (archivo suprimido al pasar de `RecyclerView` a `LazyColumn`).
-* `item_contacto.xml`: **9 líneas** eliminadas (sustituido por el composable `ContactoItem`).
-* `activity_contacto_detalle.xml`: **1 línea minificada (2621 bytes)** y el uso de `ActivityContactoDetalleBinding` eliminados (sustituidos por `DetalleContactoScreen` dentro de `ComposeView`).
-* `activity_main.xml`: eliminados `RecyclerView`, `loading`, `error_panel`, `empty_state`, `counter` y `composeHeader` tras consolidarlos en un único `ComposeView` (`composeList`).
-* Limpieza final (`lintDebug`): eliminados `res/drawable/card.xml`, `res/menu/contact_menu.xml`, el color `gold`, 24 strings huérfanos en `res/values/strings.xml` y la dependencia `androidx-recyclerview`.
+- `ContactoAdapter.kt` (95 líneas) e `item_contacto.xml` (9 líneas): borrados al sustituir el `RecyclerView` por `LazyColumn` y `ContactoItem`.
+- `activity_contacto_detalle.xml` (1 línea minificada, 2621 bytes) y su `ViewBinding`: borrados al pasar `ContactoDetalleActivity` entero a `DetalleContactoScreen`.
+- En `activity_main.xml` quité el `RecyclerView`, el `ProgressBar`, el panel de error, el texto vacío, el contador antiguo y el primer `composeHeader` para dejar un único `ComposeView` (`composeList`) con la lista y sus estados.
+- Después de pasar `./gradlew lintDebug`, borré también los recursos que quedaron colgados: `res/drawable/card.xml`, `res/menu/contact_menu.xml`, el color `gold`, 24 strings sin uso en `res/values/strings.xml` y la dependencia de `recyclerview`.
 
-### Tres decisiones técnicas clave
+### Decisiones que tomé durante la migración
 
-1. **ViewModels + `StateFlow` sobre `AgendaRepository` intacto y `collectAsStateWithLifecycle()`:**  
-   La app original ejecutaba las llamadas HTTP con callbacks directamente en `MainActivity` y `ContactoDetalleActivity`. Introducir `ContactosViewModel` (con `ContactosUiState`: `Loading`, `Success`, `Error`) y `DetalleContactoViewModel` permitió mantener sin cambios `AgendaRepository` y aplicar *state hoisting* real (`ContactosRoute` observa el `StateFlow` y pasa estado inmutable + lambdas a `ContactosScreen` stateless). Se usa `collectAsStateWithLifecycle()` en lugar de `collectAsState()` para detener la recogida del flujo cuando la UI pasa a estado `STOPPED`.
-2. **Interoperabilidad con `ComposeView`, `DisposeOnViewTreeLifecycleDestroyed` y cabecera en `LazyColumn` con `key = { it.id }`:**  
-   La transición empezó incrustando `CabeceraAgenda` encima del `RecyclerView` antes de migrar toda la lista. En la versión final, `CabeceraAgenda` pasa a ser el primer `item(key = "cabecera")` dentro de `LazyColumn` para que haga scroll junto a los contactos y no reste espacio vertical en pantallas pequeñas. El uso de `key = { it.id }` da identidad estable a cada fila ante ordenaciones, filtros y borrados, y `ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed` alinea la vida de la composición con el árbol de vistas (clave especialmente en `Fragments` y segura también en `Activities`).
-3. **Estado editable en `DetalleContactoScreen` con `rememberSaveable(contacto.id)` y semántica de accesibilidad:**  
-   En detalle, los campos editables (`Nombre`, `Teléfono`, `Email`, `Categoría`, `Favorito`, `Notas`) usan `rememberSaveable(contacto.id)` en lugar de `remember` para sobrevivir a rotaciones de pantalla y reiniciar su estado si cambia el contacto. En accesibilidad, el avatar circular decorativo se oculta con `clearAndSetSemantics {}`, la fila completa se fusiona con `semantics(mergeDescendants = true)` y `onClickLabel = "Abrir contacto"` para que TalkBack lea cada contacto como una única unidad, y `CabeceraAgenda` se marca con `semantics { heading() }`.
+1. **Añadir ViewModels (`ContactosViewModel` y `DetalleContactoViewModel`) con `StateFlow`**  
+   Mi proyecto venía de la entrega anterior con las `Activities` llamando directamente a `AgendaRepository` por callbacks. En vez de meter lógica de red en los composables, envolví esas llamadas en dos `ViewModel` sin tocar el repositorio. En `ContactosRoute` recojo el estado con `collectAsStateWithLifecycle()` en lugar de `collectAsState()` para que deje de escuchar cuando la pantalla pasa a segundo plano y no gaste recursos. Así `ContactosScreen` queda totalmente desacoplada y fácil de probar.
 
-### Tests de UI en Compose (`ContactosScreenTest`)
+2. **Meter la cabecera en la `LazyColumn` con `key` y configurar `ViewCompositionStrategy`**  
+   En el paso 3 probé la interoperabilidad poniendo `CabeceraAgenda` con un `ComposeView` encima del `RecyclerView`. Al migrar toda la lista en el paso 5 decidí meter `CabeceraAgenda` como el primer `item` dentro de la `LazyColumn`, así hace scroll con los contactos y no quita sitio en pantallas pequeñas. En `items(...)` puse `key = { it.id }` para que Compose no pierda el scroll ni mezcle filas al filtrar o borrar. Además añadí `ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed` al `ComposeView` para que la composición se destruya junto con la vista (fundamental si se usa en un `Fragment` y buena práctica también en `Activity`).
 
-Los tres tests instrumentados de `MiAgenda/app/src/androidTest/java/com/example/miagenda/ContactosScreenTest.kt` (`conContactos_muestraNombres`, `listaVacia_muestraMensaje`, `clicEnContacto_invocaCallback`) se ejecutan con:
+3. **Detalle editable con `rememberSaveable(contacto.id)` y ajustes para TalkBack**  
+   En `DetalleContactoScreen` guardé lo que escribe el usuario con `rememberSaveable(contacto.id)` en vez de `remember` normal para que no se pierda nada si giras el móvil a mitad de una edición (y se reinicie si abres otro contacto distinto). Para accesibilidad, oculté el círculo con la inicial del avatar usando `clearAndSetSemantics {}` porque es solo decorativo, agrupé toda la fila de `ContactoItem` con `semantics(mergeDescendants = true)` para que TalkBack lea nombre, teléfono, categoría y correo de una sola vez, y marqué la cabecera con `heading()`.
 
-* **Android Studio:** clic derecho en `ContactosScreenTest` → **Run 'ContactosScreenTest'** (con un emulador o dispositivo conectado).
-* **Terminal (dentro de `MiAgenda/`):**
+### Cómo se pasan los tests de UI en Compose
+
+En `MiAgenda/app/src/androidTest/java/com/example/miagenda/ContactosScreenTest.kt` hay tres pruebas (`conContactos_muestraNombres`, `listaVacia_muestraMensaje` y `clicEnContacto_invocaCallback`). Se pueden lanzar así:
+
+- Desde **Android Studio**: clic derecho en `ContactosScreenTest` y **Run 'ContactosScreenTest'** (con un móvil o emulador conectado).
+- Desde la terminal (dentro de `MiAgenda/`):
   ```bash
   ./gradlew connectedDebugAndroidTest
   ```
 
-**Por qué no corren en un servidor de CI sin emulador:** al ubicarse en `androidTest` y usar `createComposeRule()`, los tests requieren un entorno Android real (`Instrumentation`, sistema de ventanas y renderizado gráfico en dispositivo/emulador). Un servidor de CI sin emulador (ni configuración previa de Robolectric en `test/`) no dispone de ese runtime para levantar la actividad de pruebas y evaluar la interfaz.
-
+No se pueden lanzar tal cual en un servidor de CI sin emulador porque están en `androidTest` y usan `createComposeRule()`, que necesita un entorno Android real (ventana, sistema de entrada y renderizado) para dibujar los composables y simular el toque.
