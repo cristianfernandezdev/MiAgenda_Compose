@@ -1,7 +1,12 @@
-plugins { id("com.android.application") }
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+}
+
 android {
     namespace = "com.example.miagenda"
     compileSdk = 37
+
     defaultConfig {
         applicationId = "com.example.miagenda"
         minSdk = 24
@@ -10,24 +15,38 @@ android {
         versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-}
-// Modo local: no necesita descargar las bibliotecas de la aplicación.
-val modoLocal = providers.gradleProperty("miagenda.offline").map { it.toBoolean() }.getOrElse(true)
-dependencies {
-    if (modoLocal) {
-        implementation(fileTree("libs") { include("*.aar", "*.jar") })
-        testImplementation(fileTree("test-libs") { include("*.jar") })
-    } else {
-        implementation("androidx.core:core-ktx:1.10.1")
-        implementation("androidx.appcompat:appcompat:1.6.1")
-        implementation("androidx.activity:activity-ktx:1.8.2")
-        implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-        implementation("androidx.recyclerview:recyclerview:1.2.1")
-        implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.10")
-        testImplementation("junit:junit:4.13.2")
+
+    buildFeatures {
+        viewBinding = true
+        compose = true
     }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.ktx)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+
+    val composeBom = platform(libs.compose.bom)
+    implementation(composeBom)
+    androidTestImplementation(composeBom)
+
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
