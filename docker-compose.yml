@@ -1,0 +1,49 @@
+# Entorno completo de MiAgenda en Docker: base de datos, API y tests de la API.
+#
+#   docker compose up -d --build db api      -> API en http://localhost:8080/miagenda-api/index.php
+#   docker compose run --rm api-tests        -> pruebas de crear y eliminar contacto
+#   docker compose down -v                   -> parar y borrar los datos
+#
+# Se usa igual en local y en la integración continua (.github/workflows/ci.yml).
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: miagenda
+    volumes:
+      # MariaDB ejecuta los .sql de esta carpeta la primera vez que arranca
+      - ./sql/miagenda.sql:/docker-entrypoint-initdb.d/01-miagenda.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: miagenda
+      DB_USER: root
+      DB_PASSWORD: root
+      API_KEY: miagenda-clase-local-2026
+    ports:
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api-tests:
+    image: alpine:3.20
+    profiles: ["tests"]
+    environment:
+      API_URL: http://api/miagenda-api/index.php
+      API_KEY: miagenda-clase-local-2026
+    volumes:
+      - ./backend/tests:/tests:ro
+    command: sh -c "apk add --no-cache bash curl jq > /dev/null && bash /tests/api_test.sh"
+    depends_on:
+      - api

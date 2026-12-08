@@ -1,0 +1,75 @@
+# Integración continua de MiAgenda 2.0
+# Se ejecuta en cada push y en cada Pull Request. Tiene dos trabajos en paralelo:
+#   - android: compila la app y pasa los tests unitarios dentro de un contenedor Docker con el SDK.
+#   - api:     levanta MariaDB + PHP con docker compose y prueba crear y eliminar contactos.
+name: CI MiAgenda
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: App Android (tests unitarios + APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Construir la imagen Docker con JDK y Android SDK
+        run: docker build -t miagenda-android docker/android
+
+      - name: Tests unitarios (crear y eliminar contacto, ViewModels, validaciones) y APK debug
+        run: |
+          docker run --rm \
+            -e CI=true \
+            -v "$PWD/MiAgenda:/proyecto" \
+            -w /proyecto \
+            miagenda-android \
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Guardar el informe de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-tests-android
+          path: |
+            MiAgenda/app/build/reports/tests/testDebugUnitTest/
+            MiAgenda/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Guardar el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: miagenda-debug-apk
+          path: MiAgenda/app/build/outputs/apk/debug/*.apk
+
+  api:
+    name: API REST (crear y eliminar contacto)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Levantar MariaDB y la API con docker compose
+        run: docker compose up -d --build --wait db api
+
+      - name: Tests de la API
+        run: docker compose run --rm api-tests
+
+      - name: Logs de los contenedores si algo falla
+        if: failure()
+        run: docker compose logs
+
+      - name: Parar los contenedores
+        if: always()
+        run: docker compose down -v
