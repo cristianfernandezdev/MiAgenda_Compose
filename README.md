@@ -1,5 +1,7 @@
 # MiAgenda 2.0
 
+[![CI MiAgenda](https://github.com/cristianfernandezdev/MiAgenda_Compose/actions/workflows/ci.yml/badge.svg)](https://github.com/cristianfernandezdev/MiAgenda_Compose/actions/workflows/ci.yml)
+
 Proyecto de agenda de contactos en Android conectado a una API REST (PHP 8 + Apache + MariaDB), migrado poco a poco de Views (XML) a Jetpack Compose en la rama `feature/compose`.
 
 ## Cómo está montada la app (parte de datos)
@@ -56,3 +58,41 @@ En `MiAgenda/app/src/androidTest/java/com/example/miagenda/ContactosScreenTest.k
   ```
 
 No se pueden lanzar tal cual en un servidor de CI sin emulador porque están en `androidTest` y usan `createComposeRule()`, que necesita un entorno Android real (ventana, sistema de entrada y renderizado) para dibujar los composables y simular el toque.
+
+---
+
+## Integración continua
+
+Para la segunda práctica monté la integración continua con GitHub Actions. El workflow está en `.github/workflows/ci.yml` y salta con cada push y con cada Pull Request a `main`. Tiene dos trabajos que van en paralelo:
+
+- **App Android:** construye una imagen Docker con el JDK y el SDK de Android (`docker/android/Dockerfile`) y dentro de ella lanza `./gradlew testDebugUnitTest assembleDebug`. Si todo va bien, el APK y el informe de los tests se quedan descargables en la pestaña Actions.
+- **API:** levanta MariaDB y la API en PHP con `docker-compose.yml` y les pasa el script `backend/tests/api_test.sh`, que hace peticiones de verdad con curl.
+
+Lo hice con Docker para que el CI no dependa de lo que tenga instalado la máquina de GitHub ni la mía: el mismo `docker compose` que uso en local es el que se ejecuta en Actions. Para que la API funcionara dentro del contenedor tuve que cambiar `config.php` para que lea la conexión de variables de entorno, pero si no las encuentra usa los datos de XAMPP de siempre, así que en clase sigue funcionando igual.
+
+### Tests de crear y eliminar un contacto
+
+Los he hecho en dos sitios, porque cada uno prueba una cosa distinta:
+
+En la app, `CrearContactoTest` y `EliminarContactoTest` (en `app/src/test`) prueban los ViewModels con un repositorio falso en memoria (`AgendaEnMemoria`) que se porta como la API: al crear le pone un id al contacto y si borras uno que no existe da error. Así compruebo que al crear un contacto se manda con el id vacío y luego sale en la lista, que al borrarlo desaparece, que no se borra dos veces si pulsas rápido y que si el servidor falla se enseña el mensaje y no se pierde nada. Estos no necesitan emulador, por eso entran en el CI.
+
+En la API, el script crea un contacto y comprueba que devuelve 201 con un UUID y que luego se puede leer y buscar, que con un teléfono mal puesto da 400 y no guarda nada, y que al borrarlo da 204 y después ya no existe (404). También mira que sin la `x-api-key` responda 401.
+
+### Probarlo en local
+
+Solo hace falta Docker:
+
+```bash
+# API + sus tests
+docker compose up -d --build --wait db api
+docker compose run --rm api-tests
+docker compose down -v
+
+# App: tests unitarios y APK
+docker build -t miagenda-android docker/android
+docker run --rm -v "$PWD/MiAgenda:/proyecto" miagenda-android ./gradlew testDebugUnitTest assembleDebug
+```
+
+Mientras está levantado, la API responde en `http://localhost:8080/miagenda-api/index.php`, que es la misma ruta que usa la app.
+
+Los tests de UI de Compose (`ContactosScreenTest`) los he dejado fuera del CI porque necesitan un emulador, como explico más arriba.
