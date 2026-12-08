@@ -1,0 +1,7 @@
+# Los scripts que se ejecutan dentro de contenedores Linux deben tener saltos de línea LF,
+# aunque se hagan commits desde Windows (si no, bash falla con "$'\r': command not found").
+*.sh        text eol=lf
+gradlew     text eol=lf
+Dockerfile  text eol=lf
+*.yml       text eol=lf
+*.bat       text eol=crlf
